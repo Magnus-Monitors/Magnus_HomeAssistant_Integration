@@ -6,7 +6,7 @@ blueprint:
     the level crosses below the threshold, not on every reading. Can also
     fire when Magnus raises its own low-level alert for the tank.
   domain: automation
-  source_url: https://github.com/OWNER/Magnus_HomeAssistant_Integration/blob/main/blueprints/automation/magnus_monitors/tank_level_alert.yaml
+  source_url: https://github.com/Magnus-Monitors/Magnus_HomeAssistant_Integration/blob/main/blueprints/automation/magnus_monitors/tank_level_alert.yaml
   input:
     level_sensor:
       name: Tank level sensor

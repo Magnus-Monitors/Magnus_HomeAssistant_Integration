@@ -6,7 +6,7 @@ Each tank becomes a device with up to 12 entities. Every tank on the account is 
 
 ## Installation (HACS)
 
-1. In HACS, open the menu → **Custom repositories**, add `https://github.com/OWNER/Magnus_HomeAssistant_Integration` as type **Integration**.
+1. In HACS, open the menu → **Custom repositories**, add `https://github.com/Magnus-Monitors/Magnus_HomeAssistant_Integration` as type **Integration**.
 2. Search for **Magnus Monitors** in HACS, download it, and restart Home Assistant.
 3. Go to **Settings → Devices & services → Add integration → Magnus Monitors**.
 
@@ -105,7 +105,7 @@ automation:
 
 ### Blueprint
 
-[![Import blueprint](https://my.home-assistant.io/badges/blueprint_import.svg)](https://my.home-assistant.io/redirect/blueprint_import/?blueprint_url=https%3A%2F%2Fgithub.com%2FOWNER%2FMagnus_HomeAssistant_Integration%2Fblob%2Fmain%2Fblueprints%2Fautomation%2Fmagnus_monitors%2Ftank_level_alert.yaml)
+[![Import blueprint](https://my.home-assistant.io/badges/blueprint_import.svg)](https://my.home-assistant.io/redirect/blueprint_import/?blueprint_url=https%3A%2F%2Fgithub.com%2FMagnus-Monitors%2FMagnus_HomeAssistant_Integration%2Fblob%2Fmain%2Fblueprints%2Fautomation%2Fmagnus_monitors%2Ftank_level_alert.yaml)
 
 **Magnus tank level alert** takes a tank's Level sensor, a threshold (default 20 %), whether to also fire on the Magnus low-level alert, and the actions to run. It fires once when the level crosses below the threshold, not on every reading. Actions can use `{{ tank_name }}`, `{{ tank_level }}` and `{{ reason }}`.
 

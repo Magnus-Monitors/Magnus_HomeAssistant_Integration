@@ -358,7 +358,7 @@ if (!customElements.get("magnus-tank-card")) {
     name: "Magnus Tank",
     description: "Level gauge, usage and time to empty for one Magnus Monitors tank.",
     preview: true,
-    documentationURL: "https://github.com/OWNER/Magnus_HomeAssistant_Integration",
+    documentationURL: "https://github.com/Magnus-Monitors/Magnus_HomeAssistant_Integration",
   });
   console.info(`%c MAGNUS-TANK-CARD %c ${CARD_VERSION} `, "color:#fff;background:#4c5091", "");
 }

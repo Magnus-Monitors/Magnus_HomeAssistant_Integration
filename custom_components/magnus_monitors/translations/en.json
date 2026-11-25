@@ -1,0 +1,104 @@
+{
+  "config": {
+    "step": {
+      "user": {
+        "description": "Paste the API token you received from Magnus Monitors.",
+        "data": {
+          "api_token": "API token"
+        },
+        "data_description": {
+          "api_token": "The token Magnus Monitors sent you. Pasting it with or without \"Bearer\" works."
+        }
+      },
+      "reauth_confirm": {
+        "title": "Authentication expired for {name}",
+        "description": "Magnus Monitors rejected the saved token. Paste a new API token for the same account.",
+        "data": {
+          "api_token": "API token"
+        },
+        "data_description": {
+          "api_token": "The token Magnus Monitors sent you. Pasting it with or without \"Bearer\" works."
+        }
+      },
+      "reconfigure": {
+        "description": "Paste a new API token for the same Magnus Monitors account.",
+        "data": {
+          "api_token": "API token"
+        },
+        "data_description": {
+          "api_token": "The token Magnus Monitors sent you. Pasting it with or without \"Bearer\" works."
+        }
+      }
+    },
+    "error": {
+      "invalid_auth": "Invalid authentication",
+      "cannot_connect": "Failed to connect",
+      "unknown": "Unexpected error"
+    },
+    "abort": {
+      "already_configured": "Account is already configured",
+      "reauth_successful": "Re-authentication was successful",
+      "reconfigure_successful": "Re-configuration was successful",
+      "wrong_account": "This token belongs to a different Magnus Monitors account. Use a token for the account that was set up."
+    }
+  },
+  "entity": {
+    "binary_sensor": {
+      "low_level": {
+        "name": "Low level"
+      }
+    },
+    "event": {
+      "refill": {
+        "name": "Refill",
+        "state_attributes": {
+          "event_type": {
+            "state": {
+              "refilled": "Refilled"
+            }
+          }
+        }
+      }
+    },
+    "sensor": {
+      "level": {
+        "name": "Level"
+      },
+      "volume": {
+        "name": "Volume"
+      },
+      "to_fill": {
+        "name": "Oil to fill"
+      },
+      "usage_rate": {
+        "name": "Usage rate"
+      },
+      "days_to_empty": {
+        "name": "Days to empty"
+      },
+      "capacity": {
+        "name": "Capacity"
+      },
+      "threshold": {
+        "name": "Alert threshold"
+      },
+      "content": {
+        "name": "Content"
+      },
+      "last_reading": {
+        "name": "Last reading"
+      }
+    }
+  },
+  "exceptions": {
+    "invalid_auth": {
+      "message": "Magnus Monitors rejected the API token."
+    },
+    "cannot_connect": {
+      "message": "Could not reach Magnus Monitors."
+    },
+    "unknown": {
+      "message": "Magnus Monitors returned an unexpected response."
+    }
+  }
+}

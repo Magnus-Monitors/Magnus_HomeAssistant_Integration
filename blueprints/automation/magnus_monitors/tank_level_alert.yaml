@@ -1,0 +1,72 @@
+blueprint:
+  name: Magnus tank level alert
+  description: >-
+    Run actions when a Magnus Monitors tank drops below a level you choose,
+    for example a phone notification or ordering a delivery. Fires once when
+    the level crosses below the threshold, not on every reading. Can also
+    fire when Magnus raises its own low-level alert for the tank.
+  domain: automation
+  source_url: https://github.com/OWNER/Magnus_HomeAssistant_Integration/blob/main/blueprints/automation/magnus_monitors/tank_level_alert.yaml
+  input:
+    level_sensor:
+      name: Tank level sensor
+      description: The Level sensor of the tank to watch.
+      selector:
+        entity:
+          filter:
+            - integration: magnus_monitors
+              domain: sensor
+    threshold:
+      name: Alert below
+      description: Run the actions when the level drops below this percentage.
+      default: 20
+      selector:
+        number:
+          min: 0
+          max: 100
+          step: 1
+          unit_of_measurement: "%"
+          mode: slider
+    include_magnus_alert:
+      name: Also on the Magnus low-level alert
+      description: >-
+        Also run the actions when Magnus Monitors turns on its own low-level
+        alert for this tank (the alert level set in the Magnus app).
+      default: true
+      selector:
+        boolean: {}
+    alert_actions:
+      name: Actions
+      description: >-
+        What to do when the tank is low. Templates can use {{ tank_name }},
+        {{ tank_level }} and {{ reason }} ("threshold" or "magnus_alert").
+      selector:
+        action: {}
+
+mode: single
+max_exceeded: silent
+
+trigger_variables:
+  level_sensor: !input level_sensor
+  include_magnus_alert: !input include_magnus_alert
+
+triggers:
+  - trigger: numeric_state
+    entity_id: !input level_sensor
+    below: !input threshold
+    id: threshold
+  # The tank's Low level binary sensor lives on the same device as its Level sensor.
+  - trigger: template
+    value_template: >-
+      {% set alert = device_entities(device_id(level_sensor))
+         | select('match', 'binary_sensor[.]') | list %}
+      {{ include_magnus_alert and alert | count > 0 and is_state(alert[0], 'on') }}
+    id: magnus_alert
+
+variables:
+  level_sensor_id: !input level_sensor
+  reason: "{{ trigger.id }}"
+  tank_level: "{{ states(level_sensor_id) }}"
+  tank_name: "{{ device_attr(device_id(level_sensor_id), 'name') or state_attr(level_sensor_id, 'friendly_name') }}"
+
+actions: !input alert_actions

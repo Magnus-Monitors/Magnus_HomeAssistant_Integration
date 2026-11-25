@@ -1,0 +1,24 @@
+{
+  "entity": {
+    "binary_sensor": {
+      "low_level": {
+        "default": "mdi:storage-tank-outline",
+        "state": { "on": "mdi:alert" }
+      }
+    },
+    "event": {
+      "refill": { "default": "mdi:tanker-truck" }
+    },
+    "sensor": {
+      "level": { "default": "mdi:gauge" },
+      "volume": { "default": "mdi:storage-tank" },
+      "to_fill": { "default": "mdi:storage-tank-outline" },
+      "usage_rate": { "default": "mdi:chart-line" },
+      "days_to_empty": { "default": "mdi:calendar-clock" },
+      "capacity": { "default": "mdi:hydraulic-oil-level" },
+      "threshold": { "default": "mdi:alert-circle-outline" },
+      "content": { "default": "mdi:oil" },
+      "last_reading": { "default": "mdi:clock-outline" }
+    }
+  }
+}

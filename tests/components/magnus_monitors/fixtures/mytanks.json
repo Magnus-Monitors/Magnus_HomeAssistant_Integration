@@ -1,0 +1,58 @@
+[
+  {
+    "id": "A1B2C3",
+    "name": "10W30",
+    "threshold": 30,
+    "reading": {
+      "percent": 49.85,
+      "volume": 2467.58,
+      "reading_date": "2026-11-13 11:02:59"
+    },
+    "params": {
+      "capacity": 4950
+    },
+    "state": [],
+    "usage": {
+      "usageRate": "0.44"
+    },
+    "device": {
+      "battery": 3.6,
+      "version": {
+        "battery_unit": "V"
+      }
+    },
+    "properties": {
+      "content_type": "10W30"
+    }
+  },
+  {
+    "id": "D4E5F6",
+    "name": "5W30",
+    "threshold": 35,
+    "reading": {
+      "percent": 25.42,
+      "volume": 1296.42,
+      "reading_date": "2026-11-13 08:42:42"
+    },
+    "params": {
+      "capacity": 5100
+    },
+    "state": {
+      "SYS_EVENT_THRESHOLD_ALERT": {
+        "enabled": true
+      }
+    },
+    "usage": {
+      "usageRate": "105.30"
+    },
+    "device": {
+      "battery": 3.6,
+      "version": {
+        "battery_unit": "V"
+      }
+    },
+    "properties": {
+      "content_type": "5W30"
+    }
+  }
+]

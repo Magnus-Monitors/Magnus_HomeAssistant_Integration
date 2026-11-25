@@ -1,0 +1,23 @@
+name: Tests
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+jobs:
+  pytest:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+      - run: pip install -r requirements_test.txt
+      - name: Install the frontend version that matches the installed Home Assistant
+        run: |
+          pip install "$(python -c 'import json, pathlib, homeassistant; p = pathlib.Path(homeassistant.__file__).parent / "components/frontend/manifest.json"; print(json.loads(p.read_text())["requirements"][0])')"
+      - run: ruff check .
+      - run: ruff format --check .
+      - run: mypy --strict --explicit-package-bases custom_components/magnus_monitors
+      - run: pytest --cov --cov-report=term-missing --cov-fail-under=95

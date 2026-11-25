@@ -1,0 +1,72 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Magnus Tank Card preview</title>
+<!-- Dev only, not shipped. From the repo root run `python3 -m http.server`, then open /dev/card_preview.html (add #dark for dark mode). -->
+<style>
+  /* Stand-ins for Home Assistant's theme variables and elements, for local preview only. */
+  body {
+    margin: 0; padding: 24px; font-family: Roboto, "Segoe UI", system-ui, sans-serif;
+    --primary-text-color: #1d1d25; --secondary-text-color: #6b6f80; --divider-color: rgba(0,0,0,.12);
+    --card-background-color: #fff; background: #eef0f6;
+  }
+  body.dark {
+    --primary-text-color: #e8e8ee; --secondary-text-color: #a2a5b5; --divider-color: rgba(255,255,255,.12);
+    --card-background-color: #1f2027; background: #111217;
+  }
+  .grid { display: grid; grid-template-columns: repeat(auto-fill, 360px); gap: 24px; }
+</style>
+</head>
+<body>
+<div class="grid" id="grid"></div>
+<script type="module">
+  if (location.hash === "#dark") document.body.classList.add("dark");
+  // Minimal stand-ins for Home Assistant's ha-card and ha-icon (preview only).
+  customElements.define("ha-card", class extends HTMLElement {
+    constructor() { super(); this.attachShadow({ mode: "open" }).innerHTML =
+      "<style>:host{display:block;background:var(--card-background-color);border-radius:16px;box-shadow:0 2px 6px rgba(0,0,0,.08);font-size:14px}</style><slot></slot>"; }
+  });
+  const glyphs = { "mdi:dots-vertical": "\u22EE", "mdi:information-outline": "\u24D8" };
+  customElements.define("ha-icon", class extends HTMLElement {
+    connectedCallback() { this.style.cssText = "display:inline-block;width:22px;text-align:center;font-size:18px;font-weight:700;line-height:22px";
+      this.textContent = glyphs[this.getAttribute("icon")] || ""; }
+  });
+  await import("../custom_components/magnus_monitors/www/magnus-tank-card.js");
+
+  const tanks = [
+    { slug: "michaels_tank", name: "Michael's Tank", level: 80, usage: 5, days: 152, cap: 1000, content: "Heating Oil", thr: 25 },
+    { slug: "10w30", name: "10W30", level: 49.85, usage: 0.44, days: 5608, cap: 4950, content: "10W30", thr: 30 },
+    { slug: "5w30", name: "5W30", level: 25.42, usage: 105.3, days: 12.3, cap: 5100, content: "5W30", thr: 35 },
+    { slug: "shed", name: "Shed", level: 38, usage: null, days: null, cap: 1200, content: null, thr: 30 },
+  ];
+  const states = {}, entities = {}, devices = {};
+  const now = new Date().toISOString();
+  const add = (id, state, dev, tk, attrs = {}) => {
+    states[id] = { entity_id: id, state: state == null ? "unavailable" : String(state), attributes: attrs, last_updated: now };
+    entities[id] = { entity_id: id, device_id: dev, platform: "magnus_monitors", translation_key: tk };
+  };
+  for (const t of tanks) {
+    const dev = "dev_" + t.slug; devices[dev] = { id: dev, name: t.name };
+    add(`sensor.${t.slug}_level`, t.level, dev, "level", { friendly_name: `${t.name} Level` });
+    add(`sensor.${t.slug}_usage_rate`, t.usage, dev, "usage_rate");
+    add(`sensor.${t.slug}_days_to_empty`, t.days, dev, "days_to_empty");
+    add(`sensor.${t.slug}_capacity`, t.cap, dev, "capacity");
+    add(`sensor.${t.slug}_content`, t.content, dev, "content");
+    add(`sensor.${t.slug}_alert_threshold`, t.thr, dev, "threshold");
+    add(`sensor.${t.slug}_last_reading`, "2026-11-13T08:02:43+00:00", dev, "last_reading");
+  }
+  const hass = { states, entities, devices, themes: { darkMode: location.hash === "#dark" }, locale: { language: "en-IE" }, language: "en" };
+
+  const Card = customElements.get("magnus-tank-card");
+  console.log("stub:", JSON.stringify(Card.getStubConfig(hass)));
+  for (const t of tanks) {
+    const card = document.createElement("magnus-tank-card");
+    card.setConfig({ entity: `sensor.${t.slug}_level` });
+    card.hass = hass;
+    document.getElementById("grid").append(card);
+  }
+</script>
+</body>
+</html>

@@ -11,6 +11,7 @@ from homeassistant.helpers.typing import ConfigType
 from .api import MagnusClient
 from .const import DOMAIN
 from .coordinator import MagnusConfigEntry, MagnusCoordinator
+from .dashboard import async_create_dashboard
 from .frontend import async_register_card
 
 PLATFORMS: list[Platform] = [Platform.BINARY_SENSOR, Platform.EVENT, Platform.SENSOR]
@@ -31,6 +32,7 @@ async def async_setup_entry(hass: HomeAssistant, entry: MagnusConfigEntry) -> bo
     await coordinator.async_config_entry_first_refresh()
     entry.runtime_data = coordinator
     await hass.config_entries.async_forward_entry_setups(entry, PLATFORMS)
+    hass.async_create_task(async_create_dashboard(hass, entry))
 
     if "recorder" in hass.config.components:
         # Imported here so the recorder is only loaded when history is in use.

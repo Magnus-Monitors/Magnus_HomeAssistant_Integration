@@ -166,3 +166,4 @@ Tests run the integration's API client (`custom_components/magnus_monitors/api/`
 The card lives in `custom_components/magnus_monitors/www/`. To preview it without Home Assistant, run `python3 -m http.server` in the repo root and open `/dev/card_preview.html` (add `#dark` for dark mode). Keep `CARD_VERSION` in the card equal to `version` in `manifest.json`; a test checks this.
 
 Licensed under Apache-2.0.
+

@@ -29,7 +29,7 @@ from .const import DOMAIN, LOGGER
 TITLE = "Magnus Monitors"
 
 SCHEMA = vol.Schema(
-    {vol.Required(CONF_API_TOKEN): TextSelector(TextSelectorConfig(type=TextSelectorType.TEXT))}
+    {vol.Required(CONF_API_TOKEN): TextSelector(TextSelectorConfig(type=TextSelectorType.PASSWORD))}
 )
 
 

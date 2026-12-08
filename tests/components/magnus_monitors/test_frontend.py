@@ -16,7 +16,7 @@ from . import setup_integration
 from .conftest import DOMAIN, make_token
 
 COMPONENT = Path(__file__).parents[3] / "custom_components" / DOMAIN
-CARD_URL = "/magnus_monitors_static/magnus-tank-card.js?v=0.4.0"
+CARD_URL = "/magnus_monitors_static/magnus-tank-card.js?v=0.4.1"
 
 
 async def test_card_registered_once(

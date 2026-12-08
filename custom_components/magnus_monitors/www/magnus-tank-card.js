@@ -10,7 +10,7 @@
  * loads it on every dashboard. Keep CARD_VERSION equal to the manifest version.
  */
 
-const CARD_VERSION = "0.4.0";
+const CARD_VERSION = "0.4.1";
 // The logo is served next to this file.
 const LOGO_URL = new URL("magnus-logo.png", import.meta.url).href;
 const INTEGRATION = "magnus_monitors";

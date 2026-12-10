@@ -4,10 +4,22 @@ Shows the oil level, usage and time to empty of every tank on your [Magnus Monit
 
 Each tank becomes a device with up to 12 entities. Every tank on the account is added automatically, including tanks added later. A **Magnus Tank** dashboard card comes with the integration.
 
-## Installation (HACS)
+## Installation
 
-1. In HACS, open the menu → **Custom repositories**, add `https://github.com/Magnus-Monitors/Magnus_HomeAssistant_Integration` as type **Integration**.
-2. Search for **Magnus Monitors** in HACS, download it, and restart Home Assistant.
+[![Open Magnus Monitors in your Home Assistant](https://my.home-assistant.io/badges/hacs_repository.svg)](https://my.home-assistant.io/redirect/hacs_repository/?owner=Magnus-Monitors&repository=Magnus_HomeAssistant_Integration&category=integration)
+
+The button opens Magnus Monitors in your Home Assistant, in the Marketplace or in HACS. To find it yourself:
+
+**Home Assistant 2026.11 or newer (Marketplace)**
+
+1. Go to **Settings → Marketplace** and search for **Magnus Monitors**.
+2. Open it and select **Install**. If Home Assistant asks for a restart, restart it.
+3. The setup page opens after the installation. If it doesn't, go to **Settings → Devices & services → Add integration → Magnus Monitors**.
+
+**Home Assistant 2026.3 to 2026.10 (HACS)**
+
+1. In [HACS](https://hacs.xyz), search for **Magnus Monitors** and download it.
+2. Restart Home Assistant.
 3. Go to **Settings → Devices & services → Add integration → Magnus Monitors**.
 
 Requires Home Assistant 2026.3 or newer.
@@ -134,7 +146,7 @@ The token is stored in Home Assistant's config entry storage (`.storage/core.con
 ## Removal
 
 1. **Settings → Devices & services → Magnus Monitors → ⋮ → Delete**.
-2. Optionally remove the integration in HACS and restart.
+2. Optionally uninstall it in the Marketplace (or remove it in HACS) and restart.
 
 ## Troubleshooting
 

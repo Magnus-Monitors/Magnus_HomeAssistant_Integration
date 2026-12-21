@@ -1,19 +1,14 @@
-"""The Tank model, built from one element of the /mytanks response."""
+"""The Tank model, built from one element of the /integration/mytanks response."""
 
 from __future__ import annotations
 
 from dataclasses import dataclass
-from datetime import datetime
+from datetime import datetime, time
 import math
 from typing import Any
+from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 
-from .const import (
-    BATTERY_VOLTS_EMPTY,
-    BATTERY_VOLTS_FULL,
-    READING_DATE_FORMAT,
-    READING_TIMEZONE,
-    SMOOTHING_DISABLED_TAG_ID,
-)
+from .const import BATTERY_VOLTS_EMPTY, BATTERY_VOLTS_FULL, READING_TIMEZONE
 from .exceptions import MagnusError
 
 
@@ -52,24 +47,44 @@ def _to_str(value: Any) -> str | None:
 
 
 def _to_datetime(value: Any) -> datetime | None:
+    """Parse an ISO 8601 timestamp; one with no zone is taken as UTC."""
     if not isinstance(value, str):
         return None
     try:
-        parsed = datetime.strptime(value.strip(), READING_DATE_FORMAT)
+        parsed = datetime.fromisoformat(value.strip())
     except ValueError:
         return None
-    return parsed.replace(tzinfo=READING_TIMEZONE)
+    if parsed.tzinfo is None:
+        return parsed.replace(tzinfo=READING_TIMEZONE)
+    return parsed
 
 
-def _has_tag(tags: Any, tag_id: int) -> bool:
-    """Whether a tags list holds tag_id, as a number, a string or an {"id": ...} item."""
-    if not isinstance(tags, list):
-        return False
-    for tag in tags:
-        value = _to_float(tag.get("id") if isinstance(tag, dict) else tag)
-        if value == tag_id:
-            return True
-    return False
+def _to_percent(value: Any) -> float | None:
+    """Coerce to a float in 0-100, or None."""
+    result = _to_float(value)
+    return result if result is not None and 0 <= result <= 100 else None
+
+
+def _battery_percent(value: Any, unit: Any) -> float | None:
+    """Battery as 0-100 %, from the reading and its unit.
+
+    Volts map linearly between BATTERY_VOLTS_EMPTY and BATTERY_VOLTS_FULL. With
+    "%" the value is used as it is; with no unit, a 0-1 value is a fraction.
+    Anything else is unknown and gives None rather than a wrong number.
+    """
+    reading = _to_float(value)
+    if reading is None:
+        return None
+    unit_name = (_to_str(unit) or "").upper()
+    if unit_name == "V":
+        span = BATTERY_VOLTS_FULL - BATTERY_VOLTS_EMPTY
+        percent = (reading - BATTERY_VOLTS_EMPTY) / span * 100
+        return round(min(max(percent, 0.0), 100.0), 1)
+    if unit_name == "%" and 0 <= reading <= 100:
+        return reading
+    if not unit_name and 0 <= reading <= 1:
+        return round(reading * 100, 1)
+    return None
 
 
 @dataclass(frozen=True, slots=True)
@@ -85,15 +100,14 @@ class Tank:
     threshold_percent: float | None
     low_level_alert: bool
     usage_rate: float | None
-    battery_raw: float | None
-    battery_unit: str | None
+    battery_percent: float | None
     content: str | None
-    smoothing_disabled: bool = False
 
     @classmethod
     def from_api(cls, raw: Any) -> Tank:
-        """Build a Tank from one element of the /mytanks list.
+        """Build a Tank from one element of the `tanks` list.
 
+        Only `id` is required; every other field may be missing or null.
         Raises MagnusError if the element has no usable `id`.
         """
         tank_id = _to_str(_get(raw, "id"))
@@ -102,21 +116,15 @@ class Tank:
         return cls(
             tank_id=tank_id,
             name=_to_str(_get(raw, "name")) or f"Tank {tank_id}",
-            level_percent=_to_float(_get(raw, "reading", "percent")),
-            volume_litres=_to_float(_get(raw, "reading", "volume")),
-            reading_time=_to_datetime(_get(raw, "reading", "reading_date")),
-            capacity_litres=_to_float(_get(raw, "params", "capacity")),
-            threshold_percent=_to_float(_get(raw, "threshold")),
-            # `state` is [] when no events are open, a dict otherwise.
-            low_level_alert=_get(raw, "state", "SYS_EVENT_THRESHOLD_ALERT", "enabled") is True,
-            usage_rate=_to_float(_get(raw, "usage", "usageRate")),
-            battery_raw=_to_float(_get(raw, "device", "battery")),
-            battery_unit=_to_str(_get(raw, "device", "version", "battery_unit")),
-            content=_to_str(_get(raw, "properties", "content_type")),
-            smoothing_disabled=(
-                _has_tag(_get(raw, "tags"), SMOOTHING_DISABLED_TAG_ID)
-                or _get(raw, "properties", "disable_smoothing") is True
-            ),
+            level_percent=_to_float(_get(raw, "level_pct")),
+            volume_litres=_to_float(_get(raw, "volume_l")),
+            reading_time=_to_datetime(_get(raw, "read_at")),
+            capacity_litres=_to_float(_get(raw, "capacity_l")),
+            threshold_percent=_to_float(_get(raw, "threshold_pct")),
+            low_level_alert=_get(raw, "threshold_alert") is True,
+            usage_rate=_to_float(_get(raw, "usage_l_per_day")),
+            battery_percent=_battery_percent(_get(raw, "battery"), _get(raw, "battery_unit")),
+            content=_to_str(_get(raw, "content_type")),
         )
 
     @property
@@ -133,44 +141,54 @@ class Tank:
             return None
         return self.volume_litres / self.usage_rate
 
-    @property
-    def battery_percent(self) -> float | None:
-        """Battery as 0-100 %.
-
-        Volts (2G devices) map linearly between BATTERY_VOLTS_EMPTY and
-        BATTERY_VOLTS_FULL. With no unit, a 0-1 value is a fraction (HAWKi).
-        Anything else is unknown and gives None rather than a wrong number.
-        """
-        value = self.battery_raw
-        if value is None:
-            return None
-        unit = (self.battery_unit or "").upper()
-        if unit == "V":
-            span = BATTERY_VOLTS_FULL - BATTERY_VOLTS_EMPTY
-            percent = (value - BATTERY_VOLTS_EMPTY) / span * 100
-            return round(min(max(percent, 0.0), 100.0), 1)
-        if unit == "%" and 0 <= value <= 100:
-            return value
-        if not unit and 0 <= value <= 1:
-            return round(value * 100, 1)
-        return None
-
 
 @dataclass(frozen=True, slots=True)
 class Reading:
-    """One past level reading of a tank."""
+    """One past day of a tank: its closing level and the day's lowest and highest.
+
+    `time` is noon of the local day, which keeps the day in one UTC hour and
+    away from daylight-saving changes at midnight.
+    """
 
     time: datetime
     level_percent: float
+    min_percent: float | None = None
+    max_percent: float | None = None
+
+    @property
+    def low_percent(self) -> float:
+        """The day's lowest level; the closing level when the API gave no range."""
+        return self.level_percent if self.min_percent is None else self.min_percent
+
+    @property
+    def high_percent(self) -> float:
+        """The day's highest level; the closing level when the API gave no range."""
+        return self.level_percent if self.max_percent is None else self.max_percent
 
     @classmethod
-    def from_api(cls, date: Any, percent: Any) -> Reading:
-        """Build a Reading from a date string and a percent.
+    def from_api(cls, row: Any, zone: ZoneInfo) -> Reading:
+        """Build a Reading from one `days` row, a local date in `zone`.
 
-        Raises MagnusError if either is unusable.
+        Raises MagnusError if the row has no usable date or end_pct.
         """
-        time = _to_datetime(date)
-        level = _to_float(percent)
-        if time is None or level is None:
-            raise MagnusError("Reading without a time or level")
-        return cls(time=time, level_percent=level)
+        try:
+            day = datetime.strptime(str(_get(row, "date")), "%Y-%m-%d").date()
+        except ValueError as err:
+            raise MagnusError("History row without a date") from err
+        level = _to_percent(_get(row, "end_pct"))
+        if level is None:
+            raise MagnusError("History row without a level")
+        return cls(
+            time=datetime.combine(day, time(12), tzinfo=zone),
+            level_percent=level,
+            min_percent=_to_percent(_get(row, "min_pct")),
+            max_percent=_to_percent(_get(row, "max_pct")),
+        )
+
+
+def zone_from_api(name: Any) -> ZoneInfo:
+    """Return the history's timezone, or UTC if it is missing or unknown."""
+    try:
+        return ZoneInfo(name) if isinstance(name, str) and name else ZoneInfo("UTC")
+    except (ZoneInfoNotFoundError, ValueError):
+        return ZoneInfo("UTC")

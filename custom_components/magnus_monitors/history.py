@@ -51,7 +51,7 @@ class HistoryQuantity:
     unit: str
     sensor_fn: Callable[[Tank], float | None]
     importable_fn: Callable[[Tank], bool] = lambda _tank: True
-    value_fn: Callable[[Tank, Reading], float]
+    value_fn: Callable[[Tank, float], float]
 
 
 QUANTITIES: tuple[HistoryQuantity, ...] = (
@@ -59,16 +59,16 @@ QUANTITIES: tuple[HistoryQuantity, ...] = (
         key="level",
         unit=PERCENTAGE,
         sensor_fn=lambda tank: tank.level_percent,
-        value_fn=lambda _tank, reading: reading.level_percent,
+        value_fn=lambda _tank, percent: percent,
     ),
     HistoryQuantity(
         key="volume",
         unit=UnitOfVolume.LITERS,
         sensor_fn=lambda tank: tank.volume_litres,
         importable_fn=lambda tank: tank.capacity_litres is not None,
-        # The history has only percent. /mytanks volume is percent x capacity,
+        # The history has only percent. The tank's volume is percent x capacity,
         # so the same gives the volume here (importable_fn ensures a capacity).
-        value_fn=lambda tank, reading: reading.level_percent / 100 * (tank.capacity_litres or 0.0),
+        value_fn=lambda tank, percent: percent / 100 * (tank.capacity_litres or 0.0),
     ),
 )
 
@@ -87,16 +87,30 @@ def _hour(time: datetime) -> datetime:
 
 
 def hourly_statistics(
-    tank: Tank, readings: list[Reading], value_fn: Callable[[Tank, Reading], float]
+    tank: Tank, readings: list[Reading], value_fn: Callable[[Tank, float], float]
 ) -> list[StatisticData]:
-    """Group readings into UTC hours with mean, min and max."""
-    buckets: dict[datetime, list[float]] = {}
+    """Group the daily readings into UTC hours with mean, min and max.
+
+    Each reading is one day, so its mean is the closing level and its min and
+    max are the day's lowest and highest.
+    """
+    buckets: dict[datetime, list[Reading]] = {}
     for reading in readings:
-        buckets.setdefault(_hour(reading.time), []).append(value_fn(tank, reading))
-    return [
-        StatisticData(start=hour, mean=sum(values) / len(values), min=min(values), max=max(values))
-        for hour, values in sorted(buckets.items())
-    ]
+        buckets.setdefault(_hour(reading.time), []).append(reading)
+    rows: list[StatisticData] = []
+    for hour, group in sorted(buckets.items()):
+        means = [value_fn(tank, reading.level_percent) for reading in group]
+        lows = [value_fn(tank, reading.low_percent) for reading in group]
+        highs = [value_fn(tank, reading.high_percent) for reading in group]
+        rows.append(
+            StatisticData(
+                start=hour,
+                mean=sum(means) / len(means),
+                min=min(lows + means),
+                max=max(highs + means),
+            )
+        )
+    return rows
 
 
 def _convert(

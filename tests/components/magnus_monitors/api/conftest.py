@@ -8,7 +8,7 @@ import pytest
 
 
 @pytest.fixture
-def mytanks() -> list[dict[str, Any]]:
-    """A /mytanks response with two 2G tanks."""
+def mytanks() -> dict[str, Any]:
+    """An /integration/mytanks response with two tanks."""
     path = Path(__file__).parents[1] / "fixtures" / "mytanks.json"
     return json.loads(path.read_text())

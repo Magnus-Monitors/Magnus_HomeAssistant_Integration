@@ -66,8 +66,8 @@ async def _setup_automation(hass: HomeAssistant, include_alert: bool) -> list[Se
 
 def _tank0(tanks: list[dict[str, Any]], level: float, alert: bool) -> list[dict[str, Any]]:
     tanks = copy.deepcopy(tanks)
-    tanks[0]["reading"]["percent"] = level
-    tanks[0]["state"] = {"SYS_EVENT_THRESHOLD_ALERT": {"enabled": alert}} if alert else []
+    tanks[0]["level_pct"] = level
+    tanks[0]["threshold_alert"] = alert
     return tanks
 
 

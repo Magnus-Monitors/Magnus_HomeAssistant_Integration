@@ -24,7 +24,6 @@ async def async_get_config_entry_diagnostics(
             "reading_time": tank.reading_time.isoformat() if tank.reading_time else None,
             "to_fill_litres": tank.to_fill_litres,
             "days_to_empty": tank.days_to_empty,
-            "battery_percent": tank.battery_percent,
         }
         for tank in entry.runtime_data.data.values()
     ]

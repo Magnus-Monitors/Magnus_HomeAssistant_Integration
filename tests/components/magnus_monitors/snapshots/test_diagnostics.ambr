@@ -24,8 +24,6 @@
     'tanks': list([
       dict({
         'battery_percent': 81.1,
-        'battery_raw': 3.6,
-        'battery_unit': 'V',
         'capacity_litres': 4950.0,
         'content': '10W30',
         'days_to_empty': 5608.136363636363,
@@ -33,7 +31,6 @@
         'low_level_alert': False,
         'name': '10W30',
         'reading_time': '2026-11-13T11:02:59+00:00',
-        'smoothing_disabled': False,
         'tank_id': '**REDACTED**',
         'threshold_percent': 30.0,
         'to_fill_litres': 2482.42,
@@ -42,8 +39,6 @@
       }),
       dict({
         'battery_percent': 81.1,
-        'battery_raw': 3.6,
-        'battery_unit': 'V',
         'capacity_litres': 5100.0,
         'content': '5W30',
         'days_to_empty': 12.311680911680913,
@@ -51,7 +46,6 @@
         'low_level_alert': True,
         'name': '5W30',
         'reading_time': '2026-11-13T08:42:42+00:00',
-        'smoothing_disabled': False,
         'tank_id': '**REDACTED**',
         'threshold_percent': 35.0,
         'to_fill_litres': 3803.58,
@@ -60,8 +54,6 @@
       }),
       dict({
         'battery_percent': 83.0,
-        'battery_raw': 0.83,
-        'battery_unit': None,
         'capacity_litres': 900.0,
         'content': 'Heating Oil',
         'days_to_empty': None,
@@ -69,7 +61,6 @@
         'low_level_alert': False,
         'name': 'Garage',
         'reading_time': '2026-11-13T06:00:00+00:00',
-        'smoothing_disabled': False,
         'tank_id': '**REDACTED**',
         'threshold_percent': 20.0,
         'to_fill_litres': 328.5,

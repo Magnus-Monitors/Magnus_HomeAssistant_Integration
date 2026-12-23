@@ -39,9 +39,8 @@ async def test_values(
     assert float(hass.states.get("sensor.5w30_days_to_empty").state) == pytest.approx(12.31, 0.01)
     assert float(hass.states.get("sensor.5w30_oil_to_fill").state) == pytest.approx(3803.58)
     assert hass.states.get("sensor.5w30_usage_rate").attributes["unit_of_measurement"] == "L/d"
-    # 3.6 V on a 2G device is 81 %, not 360 %.
+    # Volts are scaled to a percentage; a bare 0-1 value is a fraction.
     assert float(hass.states.get("sensor.10w30_battery").state) == pytest.approx(81.1)
-    # HAWKi reports a 0-1 fraction.
     assert float(hass.states.get("sensor.garage_battery").state) == pytest.approx(83.0)
     assert hass.states.get("sensor.10w30_last_reading").state == "2026-11-13T11:02:59+00:00"
 

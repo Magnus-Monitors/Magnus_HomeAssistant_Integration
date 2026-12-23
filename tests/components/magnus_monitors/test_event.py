@@ -31,7 +31,7 @@ def platforms() -> list[Platform]:
 
 def _with_level(tanks: list[dict[str, Any]], level: float) -> list[dict[str, Any]]:
     tanks = copy.deepcopy(tanks)
-    tanks[0]["reading"]["percent"] = level
+    tanks[0]["level_pct"] = level
     return tanks
 
 

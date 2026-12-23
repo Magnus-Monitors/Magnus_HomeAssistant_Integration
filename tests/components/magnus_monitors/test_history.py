@@ -10,7 +10,7 @@ from unittest.mock import patch
 from freezegun.api import FrozenDateTimeFactory
 import pytest
 
-from custom_components.magnus_monitors.api.const import API_URL
+from custom_components.magnus_monitors.api.const import API_BASE_URL, API_URL
 from custom_components.magnus_monitors.history import QUANTITIES
 from homeassistant.components.recorder import Recorder, get_instance
 from homeassistant.components.recorder.statistics import get_metadata, statistics_during_period
@@ -33,26 +33,35 @@ LEVEL_G = "sensor.garage_level"
 VOLUME_G = "sensor.garage_volume"
 SETUP = datetime(2026, 11, 13, 12, 30, tzinfo=dt_util.UTC)
 
-# 10W30 (A1B2C3, capacity 4950 L): smoothed daily values.
-SMOOTH_A = [
-    {
-        "date": "2026-08-24 00:00:00,2026-08-25 00:00:00,2026-08-26 00:00:00",
-        "smoothVal": "60.00,50.00,40.00",
-    }
-]
-SMOOTH_EMPTY = [{"date": None, "smoothVal": None}]
-# Garage (G7H8I9) has smoothing disabled: raw readings, two in one hour, and
-# one in the hour the sensor was created, which is the recorder's to compile.
-RAW_G = {
-    "2026-11-12 10:05:00": 50,
-    "2026-11-12 10:35:00": 48,
-    "2026-11-12 11:10:00": 47,
-    "2026-11-13 12:10:00": 1,
+# 10W30 (A1B2C3, capacity 4950 L): daily rows for three August days. The API's
+# local days are in Europe/Dublin (UTC+1 in summer), so each row lands at 11:00 UTC.
+HISTORY_A = {
+    "tank_id": "A1B2C3",
+    "timezone": "Europe/Dublin",
+    "source": "daily",
+    "days": [
+        {"date": "2026-08-24", "end_pct": 60.0, "min_pct": 58.0, "max_pct": 62.0, "topup": False},
+        {"date": "2026-08-25", "end_pct": 50.0, "topup": False},
+        {"date": "2026-08-26", "end_pct": 40.0, "topup": False},
+    ],
+}
+HISTORY_EMPTY = {"tank_id": "D4E5F6", "timezone": "Europe/Dublin", "source": "daily", "days": []}
+# Garage (G7H8I9) has no capacity. Its November days are noon UTC (Dublin is on
+# UTC in winter): 11-12 is before the sensor existed, 11-13 falls in the hour
+# the sensor was created, which is the recorder's to compile.
+HISTORY_G = {
+    "tank_id": "G7H8I9",
+    "timezone": "Europe/Dublin",
+    "source": "daily",
+    "days": [
+        {"date": "2026-11-12", "end_pct": 47.0, "min_pct": 45.0, "max_pct": 50.0, "topup": False},
+        {"date": "2026-11-13", "end_pct": 1.0, "topup": False},
+    ],
 }
 
 
-def _url(tank_id: str, kind: str) -> str:
-    return f"{API_URL}/{tank_id}/{kind}"
+def _url(tank_id: str) -> str:
+    return f"{API_BASE_URL}/tanks/{tank_id}/history"
 
 
 @pytest.fixture(autouse=True)
@@ -64,10 +73,9 @@ def auto_enable_custom_integrations(
 
 @pytest.fixture
 def tanks_json(tanks_json: list[dict[str, Any]]) -> list[dict[str, Any]]:
-    """5W30: no Volume sensor. Garage: smoothing disabled and no capacity."""
-    del tanks_json[1]["reading"]["volume"]
-    tanks_json[2]["tags"] = [{"id": 3}]
-    del tanks_json[2]["params"]
+    """5W30: no Volume sensor. Garage: no capacity, so no volume history."""
+    tanks_json[1]["volume_l"] = None
+    tanks_json[2]["capacity_l"] = None
     return tanks_json
 
 
@@ -78,26 +86,26 @@ def mock_history(
     """Serve the tank list and per-tank history; call to change it."""
 
     def respond(
-        tanks: list[dict[str, Any]] | None = None, *, smooth_a: Any = None, status: int = 200
+        tanks: list[dict[str, Any]] | None = None, *, history_a: Any = None, status: int = 200
     ) -> None:
         aioclient_mock.clear_requests()
-        aioclient_mock.get(API_URL, json=tanks_json if tanks is None else tanks)
+        aioclient_mock.get(API_URL, json={"tanks": tanks_json if tanks is None else tanks})
         aioclient_mock.get(
-            _url("A1B2C3", "latestsmoothreadings"),
-            json=SMOOTH_A if smooth_a is None else smooth_a,
-            status=status,
+            _url("A1B2C3"), json=HISTORY_A if history_a is None else history_a, status=status
         )
-        aioclient_mock.get(_url("A1B2C3", "latestreadings"), json=[])
-        aioclient_mock.get(_url("D4E5F6", "latestsmoothreadings"), json=SMOOTH_EMPTY)
-        aioclient_mock.get(_url("D4E5F6", "latestreadings"), json=[])
-        aioclient_mock.get(_url("G7H8I9", "latestreadings"), json=RAW_G)
+        aioclient_mock.get(_url("D4E5F6"), json=HISTORY_EMPTY)
+        aioclient_mock.get(_url("G7H8I9"), json=HISTORY_G)
 
     respond()
     return respond
 
 
 def _history_urls(aioclient_mock: AiohttpClientMocker) -> list[str]:
-    return sorted(str(call[1]) for call in aioclient_mock.mock_calls if "/latest" in str(call[1]))
+    return sorted(
+        str(call[1].with_query(None))
+        for call in aioclient_mock.mock_calls
+        if "/history" in call[1].path
+    )
 
 
 def _warnings(caplog: pytest.LogCaptureFixture) -> list[str]:
@@ -176,29 +184,23 @@ async def imported(
 
 async def test_import(hass: HomeAssistant, imported: AiohttpClientMocker) -> None:
     """Each tank is imported into its sensors' statistics before their first hour."""
-    assert _history_urls(imported) == [
-        _url("A1B2C3", "latestsmoothreadings"),
-        _url("D4E5F6", "latestreadings"),  # smoothed empty: falls back to raw
-        _url("D4E5F6", "latestsmoothreadings"),
-        _url("G7H8I9", "latestreadings"),  # smoothing disabled: raw only
-    ]
+    assert _history_urls(imported) == [_url("A1B2C3"), _url("D4E5F6"), _url("G7H8I9")]
     assert await _stats(hass, LEVEL_A, VOLUME_A, LEVEL_G, VOLUME_G) == {
         LEVEL_A: [
-            ("08-24 00", 60.0, 60.0, 60.0),
-            ("08-25 00", 50.0, 50.0, 50.0),
-            ("08-26 00", 40.0, 40.0, 40.0),
+            ("08-24 11", 60.0, 58.0, 62.0),  # the day's closing, lowest and highest level
+            ("08-25 11", 50.0, 50.0, 50.0),  # no range given: the closing level
+            ("08-26 11", 40.0, 40.0, 40.0),
             ("11-13 12", 49.85, 49.85, 49.85),  # compiled by the recorder
         ],
         VOLUME_A: [
-            ("08-24 00", 2970.0, 2970.0, 2970.0),
-            ("08-25 00", 2475.0, 2475.0, 2475.0),
-            ("08-26 00", 1980.0, 1980.0, 1980.0),
+            ("08-24 11", 2970.0, 2871.0, 3069.0),
+            ("08-25 11", 2475.0, 2475.0, 2475.0),
+            ("08-26 11", 1980.0, 1980.0, 1980.0),
             ("11-13 12", 2467.58, 2467.58, 2467.58),
         ],
         LEVEL_G: [
-            ("11-12 10", 49.0, 48.0, 50.0),
-            ("11-12 11", 47.0, 47.0, 47.0),
-            ("11-13 12", 63.5, 63.5, 63.5),  # the 12:10 reading is not imported
+            ("11-12 12", 47.0, 45.0, 50.0),
+            ("11-13 12", 63.5, 63.5, 63.5),  # the 11-13 row is not imported
         ],
         VOLUME_G: [("11-13 12", 571.5, 571.5, 571.5)],  # no capacity, no volume history
     }
@@ -219,10 +221,7 @@ async def test_import_runs_once_per_tank(
     await hass.config_entries.async_reload(config_entry.entry_id)
     await _settle(hass)
     # Sensors with statistics before their first hour are skipped; D4E5F6 had none.
-    assert _history_urls(imported) == [
-        _url("D4E5F6", "latestreadings"),
-        _url("D4E5F6", "latestsmoothreadings"),
-    ]
+    assert _history_urls(imported) == [_url("D4E5F6")]
 
 
 async def test_tank_added_later(
@@ -249,11 +248,11 @@ async def test_tank_added_later(
     await _compile_hour(hass, freezer, SETUP.replace(hour=13, minute=0))
     mock_history()
     await _update(hass, config_entry)
-    assert _history_urls(aioclient_mock) == [_url("A1B2C3", "latestsmoothreadings")]
+    assert _history_urls(aioclient_mock) == [_url("A1B2C3")]
     assert [row[0] for row in (await _stats(hass, LEVEL_A))[LEVEL_A]] == [
-        "08-24 00",
-        "08-25 00",
-        "08-26 00",
+        "08-24 11",
+        "08-25 11",
+        "08-26 11",
         "11-13 13",
     ]
 
@@ -273,7 +272,7 @@ async def test_waits_for_a_removed_sensor(
     er.async_get(hass).async_remove(LEVEL_A)
     mock_history()
     await _update(hass, config_entry)
-    assert _url("A1B2C3", "latestsmoothreadings") not in _history_urls(aioclient_mock)
+    assert _url("A1B2C3") not in _history_urls(aioclient_mock)
 
 
 async def test_converts_to_the_sensor_unit(
@@ -362,7 +361,7 @@ async def test_error_is_logged_and_retried(
     mock_history(status=503)
     await _update(hass, config_entry)
     assert _warnings(caplog) == []
-    assert _history_urls(aioclient_mock) == [_url("A1B2C3", "latestsmoothreadings")]
+    assert _history_urls(aioclient_mock) == [_url("A1B2C3")]
 
     mock_history()
     await _update(hass, config_entry)

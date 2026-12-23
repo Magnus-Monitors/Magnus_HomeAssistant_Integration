@@ -13,12 +13,11 @@ from custom_components.magnus_monitors.api import (
     MagnusClient,
     MagnusConnectionError,
     MagnusError,
-    Reading,
     Tank,
-    parse_raw_readings,
-    parse_smooth_readings,
+    parse_history,
+    parse_tanks,
 )
-from custom_components.magnus_monitors.api.const import API_URL
+from custom_components.magnus_monitors.api.const import API_BASE_URL, API_URL, HISTORY_DAYS
 
 
 @pytest.fixture
@@ -27,7 +26,7 @@ def mock() -> Any:
         yield m
 
 
-async def test_get_tanks(mock: Any, mytanks: list[dict[str, Any]], caplog: Any) -> None:
+async def test_get_tanks(mock: Any, mytanks: dict[str, Any], caplog: Any) -> None:
     caplog.set_level(logging.DEBUG)
     mock.get(API_URL, payload=mytanks)
     async with aiohttp.ClientSession() as session:
@@ -84,97 +83,72 @@ async def test_empty_token_never_calls_api(mock: Any) -> None:
     assert not mock.requests
 
 
-SMOOTH_URL = f"{API_URL}/A1/latestsmoothreadings"
-RAW_URL = f"{API_URL}/A1/latestreadings"
+HISTORY_URL = f"{API_BASE_URL}/tanks/A1/history"
 
-SMOOTH = [
-    {
-        "date": "2026-08-25 00:00:00,2026-08-24 00:00:00,bad,2026-08-26 00:00:00",
-        "smoothVal": "61.45,62.10,1,",
-    }
-]
-SMOOTH_EMPTY = [{"date": None, "smoothVal": None}]
-RAW = {
-    "2026-11-24 06:12:00": 54,
-    "2026-11-23 18:00:00": "55.5",
-    "junk": 1,
-    "2026-11-22 00:00:00": None,
+HISTORY = {
+    "tank_id": "A1",
+    "timezone": "Europe/Dublin",
+    "source": "daily",
+    "days": [
+        {"date": "2026-11-24", "end_pct": 54.0, "min_pct": 53.0, "max_pct": 61.0, "topup": False},
+        {"date": "2026-11-23", "end_pct": 62.5, "min_pct": 62.5, "max_pct": 63.0, "topup": False},
+        {"date": "not-a-date", "end_pct": 1},
+        {"date": "2026-11-22", "end_pct": None},
+        "junk",
+    ],
 }
 
 
-def _levels(readings: list[Reading]) -> list[tuple[datetime, float]]:
-    return [(r.time, r.level_percent) for r in readings]
+def test_endpoints_live_under_the_integration_base() -> None:
+    assert f"{API_BASE_URL}/mytanks" == API_URL
 
 
-def test_parse_smooth_readings() -> None:
-    assert _levels(parse_smooth_readings(SMOOTH)) == [
-        (datetime(2026, 8, 24, tzinfo=UTC), 62.1),
-        (datetime(2026, 8, 25, tzinfo=UTC), 61.45),
+def test_parse_tanks_from_fixture(mytanks: dict[str, Any]) -> None:
+    assert [t.tank_id for t in parse_tanks(mytanks)] == ["A1B2C3", "D4E5F6"]
+
+
+def test_parse_history() -> None:
+    readings = parse_history(HISTORY)
+    # Oldest first; bad rows dropped; local noon in Europe/Dublin (UTC in November).
+    assert [(r.time, r.level_percent) for r in readings] == [
+        (datetime(2026, 11, 23, 12, tzinfo=UTC), 62.5),
+        (datetime(2026, 11, 24, 12, tzinfo=UTC), 54.0),
     ]
+    assert (readings[1].low_percent, readings[1].high_percent) == (53.0, 61.0)
 
 
-@pytest.mark.parametrize("data", [SMOOTH_EMPTY, [], ["junk"], [{}]])
-def test_parse_smooth_readings_empty(data: Any) -> None:
-    assert parse_smooth_readings(data) == []
+@pytest.mark.parametrize("data", [{"days": []}, {"days": ["junk"], "timezone": "Not/AZone"}])
+def test_parse_history_empty(data: Any) -> None:
+    assert parse_history(data) == []
 
 
-@pytest.mark.parametrize("data", [{}, None, "x"])
-def test_parse_smooth_readings_not_a_list(data: Any) -> None:
+@pytest.mark.parametrize("data", [[], {}, {"days": None}, {"days": {}}, None, "x"])
+def test_parse_history_wrong_shape(data: Any) -> None:
     with pytest.raises(MagnusError):
-        parse_smooth_readings(data)
+        parse_history(data)
 
 
-def test_parse_raw_readings() -> None:
-    assert _levels(parse_raw_readings(RAW)) == [
-        (datetime(2026, 11, 23, 18, tzinfo=UTC), 55.5),
-        (datetime(2026, 11, 24, 6, 12, tzinfo=UTC), 54.0),
-    ]
-    assert parse_raw_readings([]) == []
-    assert parse_raw_readings({}) == []
-
-
-@pytest.mark.parametrize("data", [[1], None, "x"])
-def test_parse_raw_readings_not_an_object(data: Any) -> None:
-    with pytest.raises(MagnusError):
-        parse_raw_readings(data)
-
-
-async def test_history_smoothed(mock: Any) -> None:
-    mock.get(SMOOTH_URL, payload=SMOOTH)
+async def test_history(mock: Any) -> None:
+    mock.get(f"{HISTORY_URL}?days={HISTORY_DAYS}", payload=HISTORY)
     async with aiohttp.ClientSession() as session:
         readings = await MagnusClient(session, "tok").async_get_history(Tank.from_api({"id": "A1"}))
-    assert [r.level_percent for r in readings] == [62.1, 61.45]
+    assert [r.level_percent for r in readings] == [62.5, 54.0]
     (((_method, url), (request,)),) = mock.requests.items()
-    assert str(url) == SMOOTH_URL
+    assert url.path.endswith("/tanks/A1/history")
+    assert url.query["days"] == str(HISTORY_DAYS)
     assert request.kwargs["headers"]["Authorization"] == "Bearer tok"
 
 
-async def test_history_falls_back_to_raw(mock: Any) -> None:
-    mock.get(SMOOTH_URL, payload=SMOOTH_EMPTY)
-    mock.get(RAW_URL, payload=RAW)
+async def test_history_days_argument(mock: Any) -> None:
+    mock.get(f"{HISTORY_URL}?days=7", payload=HISTORY)
     async with aiohttp.ClientSession() as session:
-        readings = await MagnusClient(session, "tok").async_get_history(Tank.from_api({"id": "A1"}))
-    assert [r.level_percent for r in readings] == [55.5, 54.0]
-
-
-@pytest.mark.parametrize(
-    "raw",
-    [
-        {"id": "A1", "tags": [{"id": 3}]},
-        {"id": "A1", "tags": [3]},
-        {"id": "A1", "properties": {"disable_smoothing": True}},
-    ],
-)
-async def test_history_smoothing_disabled(mock: Any, raw: dict[str, Any]) -> None:
-    mock.get(RAW_URL, payload=RAW)
-    async with aiohttp.ClientSession() as session:
-        readings = await MagnusClient(session, "tok").async_get_history(Tank.from_api(raw))
-    assert len(readings) == 2
-    assert [str(url) for _method, url in mock.requests] == [RAW_URL]
+        await MagnusClient(session, "tok").async_get_history(Tank.from_api({"id": "A1"}), days=7)
+    (((_method, url), _),) = mock.requests.items()
+    assert url.query["days"] == "7"
 
 
 async def test_history_quotes_tank_id(mock: Any) -> None:
-    mock.get(f"{API_URL}/A%2F1/latestsmoothreadings", payload=SMOOTH)
+    mock.get(f"{API_BASE_URL}/tanks/A%2F1/history?days={HISTORY_DAYS}", payload=HISTORY)
     async with aiohttp.ClientSession() as session:
         readings = await MagnusClient(session, "tok").async_get_history(
             Tank.from_api({"id": "A/1"})
@@ -182,8 +156,17 @@ async def test_history_quotes_tank_id(mock: Any) -> None:
     assert len(readings) == 2
 
 
-async def test_history_auth_error(mock: Any) -> None:
-    mock.get(SMOOTH_URL, status=401)
+@pytest.mark.parametrize(
+    ("status", "error"),
+    [
+        (401, MagnusAuthError),
+        (404, MagnusError),
+        (422, MagnusError),
+        (500, MagnusConnectionError),
+    ],
+)
+async def test_history_errors(mock: Any, status: int, error: type[Exception]) -> None:
+    mock.get(f"{HISTORY_URL}?days={HISTORY_DAYS}", status=status)
     async with aiohttp.ClientSession() as session:
-        with pytest.raises(MagnusAuthError):
+        with pytest.raises(error):
             await MagnusClient(session, "tok").async_get_history(Tank.from_api({"id": "A1"}))

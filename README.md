@@ -65,8 +65,7 @@ Data is fetched once an hour. Monitors usually send a reading a few times a day,
 
 When a tank is added, the integration imports its past readings from Magnus into the Level and Volume sensors' own long-term statistics. The tank's history, in the History panel or by clicking a sensor, then goes back months instead of starting at installation.
 
-- Tanks with smoothing (the default) get Magnus's smoothed daily levels for the last 3 months. If Magnus has none, the raw readings are used instead.
-- Tanks with smoothing disabled in Magnus get the raw readings, up to the 500 most recent.
+- Each tank gets one value per day for the last 90 days: the day's closing level, with the lowest and highest level of that day as the minimum and maximum. Days are Magnus's local days for the account.
 
 Details:
 
@@ -153,7 +152,7 @@ The token is stored in Home Assistant's config entry storage (`.storage/core.con
 - **All entities unavailable**: the API could not be reached on the last poll. Entities recover on the next successful update; the log notes the outage and the recovery once each.
 - **Re-authentication requested**: Magnus rejected the token. Paste a new token from Magnus Monitors.
 - **A tank is missing**: it only appears once Magnus returns it for your account. Removed tanks lose their device on the next update.
-- **Battery shows nothing**: the monitor reports its battery in a unit the integration does not recognise yet.
+- **Battery shows nothing**: Magnus has no battery level for that monitor yet.
 - **The card is not in the card picker**: refresh the browser (or clear its cache) after installing or updating the integration.
 - Enable debug logging for `custom_components.magnus_monitors` to see request outcomes. Response bodies are never logged.
 

@@ -38,19 +38,26 @@ def make_token(sub: str = ACCOUNT) -> str:
 
 TOKEN = make_token()
 
-# A HAWKi-style tank: battery as a 0-1 fraction with no unit, no usage block,
-# and no open events.
+# A tank with no usage figure yet and no open low-level alert.
 HAWKI_TANK: dict[str, Any] = {
     "id": "G7H8I9",
     "name": "Garage",
-    "threshold": 20,
-    "reading": {"percent": 63.5, "volume": 571.5, "reading_date": "2026-11-13 06:00:00"},
-    "params": {"capacity": 900},
-    "properties": {"content_type": "Heating Oil"},
-    "device": {"battery": 0.83},
-    "state": [],
-    "usage": None,
+    "capacity_l": 900,
+    "threshold_pct": 20,
+    "level_pct": 63.5,
+    "volume_l": 571.5,
+    "read_at": "2026-11-13T06:00:00Z",
+    "usage_l_per_day": None,
+    "threshold_alert": False,
+    "battery": 0.83,
+    "battery_unit": None,
+    "content_type": "Heating Oil",
 }
+
+
+def _body(data: Any) -> Any:
+    """Wrap a list of tanks the way /integration/mytanks returns them."""
+    return {"tanks": data} if isinstance(data, list) else data
 
 
 @pytest.fixture(autouse=True)
@@ -73,9 +80,9 @@ def mock_platforms(platforms: list[Platform]) -> Generator[None]:
 
 @pytest.fixture
 def tanks_json() -> list[dict[str, Any]]:
-    """Two live 2G tanks plus a HAWKi-style tank."""
+    """The fixture's two tanks plus a tank with no usage figure."""
     live = json.loads((Path(__file__).parent / "fixtures" / "mytanks.json").read_text())
-    return [*copy.deepcopy(live), copy.deepcopy(HAWKI_TANK)]
+    return [*copy.deepcopy(live["tanks"]), copy.deepcopy(HAWKI_TANK)]
 
 
 @pytest.fixture
@@ -88,7 +95,7 @@ def mock_api(
         aioclient_mock.clear_requests()
         aioclient_mock.get(
             API_URL,
-            json=tanks_json if json_data is None and exc is None else json_data,
+            json=_body(tanks_json if json_data is None and exc is None else json_data),
             status=status,
             exc=exc,
         )
